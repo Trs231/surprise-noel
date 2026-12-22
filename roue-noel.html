@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Roue de la Fortune de Noël 🎄</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- QRCode.js pour générer le QR Code dans le mode organisateur -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- Google Fonts : Festif & Moderne -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --gold: #f5c542;
+            --gold-light: #ffe799;
+            --gold-dark: #b8860b;
+            --christmas-red: #b91c1c;
+            --pine-green: #064e3b;
+            --midnight: #0a1428;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #14362d 0%, #0d1f33 48%, #070e1c 100%);
+            color: #fff;
+            min-height: 100dvh;
+            margin: 0;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .font-festive {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        /* Flocons de neige en arrière-plan */
+        #snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Confettis au-dessus de tout */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* Conteneur de la roue avec halo lumineux */
+        .wheel-stage {
+            position: relative;
+            width: min(86vw, 370px);
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            filter: drop-shadow(0 16px 35px rgba(0, 0, 0, 0.55));
+        }
+
+        .wheel-glow {
+            position: absolute;
+            inset: -10px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(245, 197, 66, 0.28) 0%, rgba(245, 197, 66, 0) 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        #wheel-canvas {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 9999px;
+        }
+
+        /* Pointeur doré en haut de la roue */
+        .pointer-wrapper {
+            position: absolute;
+            top: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            transform-origin: 50% 10px;
+            transition: transform 0.06s ease-out;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+            pointer-events: none;
+        }
+
+        .pointer-tick {
+            transform: translateX(-50%) rotate(-18deg);
+        }
+
+        /* Bouton principal brillant */
+        .btn-spin {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+            border: 2px solid #f5c542;
+            box-shadow: 0 8px 25px rgba(185, 28, 28, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+
+        .btn-spin:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .btn-spin:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .btn-spin::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -75%;
+            width: 50%;
+            height: 200%;
+            background: linear-gradient(
+                to right,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0.35) 50%,
+                rgba(255, 255, 255, 0) 100%
+            );
+            transform: rotate(25deg);
+            animation: shine 3.2s infinite;
+        }
+
+        @keyframes shine {
+            0% { left: -75%; }
+            28% { left: 135%; }
+            100% { left: 135%; }
+        }
+
+        /* Animation d'apparition des modales */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.86) translateY(12px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-card {
+            animation: modalPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Cadre QR Code */
+        #qr-container img, #qr-container canvas {
+            margin: 0 auto;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body class="px-4 py-3 select-none">
+
+    <!-- Canvas Neige & Confettis -->
+    <canvas id="snow-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Barre supérieure : Titre & Contrôle du son -->
+    <header class="relative z-10 w-full max-w-md flex items-center justify-between pt-1">
+        <div class="w-9"></div> <!-- Espaceur pour centrer le titre -->
+        <div class="text-center">
+            <span class="inline-block text-[11px] uppercase tracking-[0.2em] text-amber-300/90 font-semibold">
+                ✨ Surprise de Noël ✨
+            </span>
+            <h1 class="font-festive text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 drop-shadow">
+                La Roue des Cadeaux
+            </h1>
+        </div>
+        <!-- Bouton Son -->
+        <button id="sound-toggle" type="button" aria-label="Activer ou couper le son"
+            class="w-9 h-9 rounded-full bg-white/10 border border-amber-300/30 flex items-center justify-center text-amber-200 hover:bg-white/20 transition">
+            <span id="sound-icon" class="text-base">🔊</span>
+        </button>
+    </header>
+
+    <!-- Zone centrale : Roue + Bouton -->
+    <main class="relative z-10 w-full max-w-md flex flex-col items-center justify-center my-auto py-2 gap-5">
+        <p class="text-center text-sm text-slate-200/90 px-4 leading-snug">
+            Lance la roue pour découvrir la sortie que je t'ai réservée pour Noël ! 🎁
+        </p>
+
+        <!-- Roue de la fortune -->
+        <div class="wheel-stage">
+            <div class="wheel-glow"></div>
+
+            <!-- Pointeur doré en haut -->
+            <div id="wheel-pointer" class="pointer-wrapper">
+                <svg width="36" height="44" viewBox="0 0 36 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 42L4 12C2.5 8.5 5 4 9 4H27C31 4 33.5 8.5 32 12L18 42Z" fill="url(#goldGrad)" stroke="#78350F" stroke-width="2.2"/>
+                    <circle cx="18" cy="12" r="4" fill="#FFFBEB" stroke="#92400E" stroke-width="1.5"/>
+                    <defs>
+                        <linearGradient id="goldGrad" x1="18" y1="4" x2="18" y2="42" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#FEF08A"/>
+                            <stop offset="0.5" stop-color="#F59E0B"/>
+                            <stop offset="1" stop-color="#B45309"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+
+            <!-- Canvas haute résolution -->
+            <canvas id="wheel-canvas"></canvas>
+        </div>
+
+        <!-- Bouton principal tactile -->
+        <div class="w-full px-4 flex flex-col items-center gap-2">
+            <button id="spin-btn" type="button"
+                class="btn-spin w-full max-w-[290px] py-4 px-6 rounded-2xl text-white font-extrabold text-lg tracking-wide flex items-center justify-center gap-2">
+                <span>🎄</span>
+                <span id="spin-btn-text">Tourner la roue !</span>
+                <span>✨</span>
+            </button>
+            <p id="spin-hint" class="text-xs text-amber-200/75 min-h-[16px] text-center"></p>
+        </div>
+    </main>
+
+    <!-- Pied de page discret avec accès Organisateur -->
+    <footer class="relative z-10 w-full max-w-md flex items-center justify-between text-[11px] text-slate-400/60 pb-1 px-1">
+        <span>Joyeux Noël ❤️</span>
+        <button id="open-admin-btn" type="button" title="Réglages organisateur"
+            class="p-2 rounded-full opacity-35 hover:opacity-90 transition text-slate-300">
+            ⚙️
+        </button>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- MODALE DE RÉSULTAT (CARTE CADEAU)                         -->
+    <!-- ========================================================= -->
+    <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-card relative w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#162944] to-[#0c1729] border-2 border-amber-400/80 p-6 text-center shadow-2xl">
+            <!-- Ruban festif -->
+            <div class="mx-auto -mt-12 mb-3 w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 border-2 border-amber-100 shadow-lg flex items-center justify-center text-3xl">
+                <span id="result-emoji">🎁</span>
+            </div>
+
+            <p class="text-xs uppercase tracking-[0.2em] text-amber-300 font-bold mb-1">
+                Joyeux Noël !
+            </p>
+            <h2 class="font-festive text-3xl text-white mb-3">
+                Voici ta surprise...
+            </h2>
+
+            <div class="rounded-2xl bg-white/10 border border-amber-300/30 p-4 mb-4">
+                <p id="result-title" class="text-lg font-extrabold text-amber-200 leading-snug"></p>
+            </div>
+
+            <p id="result-subtext" class="text-xs text-slate-300 mb-5 leading-relaxed">
+                Tu peux relancer la roue si tu veux découvrir les autres idées !
+            </p>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="replay-btn" type="button"
+                    class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-700 border border-amber-300/70 text-white font-bold text-base shadow-lg active:scale-95 transition">
+                    🎡 Relancer la roue
+                </button>
+                <button id="close-result-btn" type="button"
+                    class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm font-semibold transition">
+                    Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODALE SECRÈTE : RÉGLAGES ORGANISATEUR                    -->
+    <!-- ========================================================= -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#0f1b2e] border border-amber-400/40 p-5 text-left shadow-2xl">
+            <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-amber-300">⚙️ Réglages secrets (Organisateur)</h3>
+                    <p class="text-[11px] text-slate-400">Configure le 1er lancer et génère ton QR Code</p>
+                </div>
+                <button id="close-admin-btn" type="button" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- 1. Choix du 1er lancer -->
+            <div class="mb-4">
+                <label for="rigged-select" class="block text-xs font-semibold text-slate-200 mb-1.5">
+                    1. Résultat garanti du 1er lancer :
+                </label>
+                <select id="rigged-select"
+                    class="w-full rounded-xl bg-slate-900 border border-slate-700 text-white text-sm p-3 focus:outline-none focus:border-amber-400">
+                </select>
+                <p class="text-[11px] text-slate-400 mt-1">
+                    Statut actuel : <span id="admin-spin-status" class="text-amber-300 font-semibold"></span>
+                </p>
+            </div>
+
+            <!-- 2. Réinitialiser le compteur -->
+            <div class="mb-5 flex items-center justify-between gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
+                <div>
+                    <p class="text-xs font-semibold text-white">2. Réinitialiser le jeu</p>
+                    <p class="text-[11px] text-slate-400">Remet le compteur de lancers à 0</p>
+                </div>
+                <button id="reset-game-btn" type="button"
+                    class="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold hover:bg-amber-500/30 transition">
+                    Réinitialiser
+                </button>
+            </div>
+
+            <!-- 3. Générateur de QR Code -->
+            <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                <p class="text-xs font-semibold text-white mb-2">3. QR Code prêt à imprimer</p>
+                <label for="qr-url-input" class="block text-[11px] text-slate-400 mb-1">
+                    URL du jeu (tu peux coller ton lien hébergé) :
+                </label>
+                <div class="flex gap-2 mb-3">
+                    <input id="qr-url-input" type="url" placeholder="https://..."
+                        class="flex-1 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs px-3 py-2 focus:outline-none focus:border-amber-400">
+                    <button id="generate-qr-btn" type="button"
+                        class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition">
+                        Générer
+                    </button>
+                </div>
+
+                <!-- Zone d'affichage du QR Code -->
+                <div class="bg-white p-3 rounded-2xl inline-block w-full text-center">
+                    <div id="qr-container" class="flex justify-center"></div>
+                    <p class="text-[10px] text-slate-600 mt-1.5 font-medium break-all" id="qr-url-preview"></p>
+                </div>
+
+                <button id="download-qr-btn" type="button"
+                    class="mt-3 w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs hover:bg-amber-300 transition">
+                    ⬇️ Télécharger l'image du QR Code
+                </button>
+            </div>
+
+            <!-- Message de confirmation discret -->
+            <p id="admin-toast" class="text-center text-xs text-emerald-400 font-semibold mt-3 min-h-[16px]"></p>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =====================================================================
+         * CONFIGURATION DES 6 SEGMENTS DE LA ROUE
+         * =====================================================================
+         */
+        const SEGMENTS = [
+            {
+                label: "Ciné-concert :\nMonte-Cristo",
+                fullTitle: "Ciné-concert : Le Comte de Monte-Cristo",
+                emoji: "🎬",
+                color: "#b91c1c", // Rouge Noël profond
+                textColor: "#fef3c7"
+            },
+            {
+                label: "Pablo Mira\nen spectacle",
+                fullTitle: "Pablo Mira en spectacle",
+                emoji: "🎭",
+                color: "#065f46", // Vert sapin
+                textColor: "#fef3c7"
+            },
+            {
+                label: "QC Terme\nChamonix",
+                fullTitle: "QC Terme Chamonix",
+                emoji: "♨️",
+                color: "#1e3a8a", // Bleu nuit royal
+                textColor: "#fef3c7"
+            },
+            {
+                label: "Massage\nOcéan Spa Lyon",
+                fullTitle: "Massage à l'Océan Spa Lyon",
+                emoji: "💆‍♀️",
+                color: "#9f1239", // Bordeaux festif
+                textColor: "#fef3c7"
+            },
+            {
+                label: "Electro Symphony\nDance Party",
+                fullTitle: "Electro Symphony Dance Party",
+                emoji: "🎧",
+                color: "#0f766e", // Vert émeraude
+                textColor: "#fef3c7"
+            },
+            {
+                label: "Musilac",
+                fullTitle: "Musilac",
+                emoji: "🎸",
+                color: "#b45309", // Or / Ambre chaleureux
+                textColor: "#fffbeb"
+            }
+        ];
+
+        const STORAGE_KEYS = {
+            RIGGED_INDEX: 'noel_roue_rigged_index',
+            SPIN_COUNT: 'noel_roue_spin_count',
+            SOUND_ENABLED: 'noel_roue_sound_enabled'
+        };
+
+        /**
+         * =====================================================================
+         * ÉTAT DE L'APPLICATION
+         * =====================================================================
+         */
+        let state = {
+            currentAngle: 0,           // Angle actuel de la roue en radians
+            isSpinning: false,
+            spinCount: 0,              // Nombre de lancers déjà effectués
+            riggedIndex: 0,            // Index garanti pour le 1er lancer (défaut: 0)
+            soundEnabled: true,
+            lastPegIndex: -1
+        };
+
+        // Références DOM
+        const wheelCanvas = document.getElementById('wheel-canvas');
+        const wheelCtx = wheelCanvas.getContext('2d');
+        const pointerEl = document.getElementById('wheel-pointer');
+        const spinBtn = document.getElementById('spin-btn');
+        const spinBtnText = document.getElementById('spin-btn-text');
+        const spinHint = document.getElementById('spin-hint');
+        const soundToggle = document.getElementById('sound-toggle');
+        const soundIcon = document.getElementById('sound-icon');
+
+        // Modale résultat
+        const resultModal = document.getElementById('result-modal');
+        const resultEmoji = document.getElementById('result-emoji');
+        const resultTitle = document.getElementById('result-title');
+        const resultSubtext = document.getElementById('result-subtext');
+        const replayBtn = document.getElementById('replay-btn');
+        const closeResultBtn = document.getElementById('close-result-btn');
+
+        // Modale Organisateur
+        const adminModal = document.getElementById('admin-modal');
+        const openAdminBtn = document.getElementById('open-admin-btn');
+        const closeAdminBtn = document.getElementById('close-admin-btn');
+        const riggedSelect = document.getElementById('rigged-select');
+        const adminSpinStatus = document.getElementById('admin-spin-status');
+        const resetGameBtn = document.getElementById('reset-game-btn');
+        const qrUrlInput = document.getElementById('qr-url-input');
+        const generateQrBtn = document.getElementById('generate-qr-btn');
+        const qrContainer = document.getElementById('qr-container');
+        const qrUrlPreview = document.getElementById('qr-url-preview');
+        const downloadQrBtn = document.getElementById('download-qr-btn');
+        const adminToast = document.getElementById('admin-toast');
+
+        /**
+         * =====================================================================
+         * INITIALISATION & PERSISTANCE (localStorage + Paramètre URL ?premier=X)
+         * =====================================================================
+         */
+        function loadState() {
+            try {
+                // Lecture du compteur de lancers
+                const savedCount = parseInt(localStorage.getItem(STORAGE_KEYS.SPIN_COUNT), 10);
+                if (!isNaN(savedCount) && savedCount >= 0) {
+                    state.spinCount = savedCount;
+                }
+
+                // Lecture du choix truqué sauvegardé
+                const savedRigged = parseInt(localStorage.getItem(STORAGE_KEYS.RIGGED_INDEX), 10);
+                if (!isNaN(savedRigged) && savedRigged >= 0 && savedRigged < SEGMENTS.length) {
+                    state.riggedIndex = savedRigged;
+                }
+
+                // Lecture du paramètre d'URL optionnel (?premier=0 à ?premier=5)
+                const params = new URLSearchParams(window.location.search);
+                if (params.has('premier')) {
+                    const urlIndex = parseInt(params.get('premier'), 10);
+                    if (!isNaN(urlIndex) && urlIndex >= 0 && urlIndex < SEGMENTS.length) {
+                        state.riggedIndex = urlIndex;
+                        localStorage.setItem(STORAGE_KEYS.RIGGED_INDEX, String(urlIndex));
+                    }
+                }
+
+                // Son activé par défaut
+                const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND_ENABLED);
+                if (savedSound !== null) {
+                    state.soundEnabled = savedSound === 'true';
+                }
+            } catch (e) {
+                console.warn("Impossible d'accéder au stockage local :", e);
+            }
+
+            updateSoundUI();
+            updateHintUI();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SPIN_COUNT, String(state.spinCount));
+                localStorage.setItem(STORAGE_KEYS.RIGGED_INDEX, String(state.riggedIndex));
+                localStorage.setItem(STORAGE_KEYS.SOUND_ENABLED, String(state.soundEnabled));
+            } catch (e) {
+                console.warn("Erreur de sauvegarde :", e);
+            }
+        }
+
+        function updateSoundUI() {
+            soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+        }
+
+        function updateHintUI() {
+            if (state.spinCount === 0) {
+                spinHint.textContent = "Prête pour ton premier lancer ?";
+            } else {
+                spinHint.textContent = `Lancer n°${state.spinCount + 1} — Découvre les autres idées !`;
+            }
+        }
+
+        /**
+         * =====================================================================
+         * AUDIO SYNTHÉTISÉ (WEB AUDIO API - SANS FICHIER EXTERNE)
+         * =====================================================================
+         */
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!state.soundEnabled) return null;
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // Petit son "clic-clic" au passage d'un clou/segment
+        function playTickSound() {
+            const ctx = ensureAudioContext();
+            if (!ctx) return;
+
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(300, now + 0.035);
+
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.04);
+        }
+
+        // Petite fanfare douce de Noël à l'arrêt
+        function playWinFanfare() {
+            const ctx = ensureAudioContext();
+            if (!ctx) return;
+
+            const notes = [523.25, 659.25, 783.99, 1046.5]; // Do, Mi, Sol, Do aigu
+            const now = ctx.currentTime;
+
+            notes.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const start = now + idx * 0.11;
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, start);
+
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.linearRampToValueAtTime(0.16, start + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(start);
+                osc.stop(start + 0.58);
+            });
+        }
+
+        /**
+         * =====================================================================
+         * DESSIN DE LA ROUE SUR CANVAS HAUTE RÉSOLUTION (RETINA / DPR)
+         * =====================================================================
+         */
+        let wheelLogicalSize = 360;
+
+        function resizeWheelCanvas() {
+            const rect = wheelCanvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            wheelLogicalSize = rect.width;
+
+            wheelCanvas.width = Math.round(rect.width * dpr);
+            wheelCanvas.height = Math.round(rect.height * dpr);
+            wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            drawWheel(state.currentAngle);
+        }
+
+        function drawWheel(angle) {
+            const size = wheelLogicalSize;
+            const cx = size / 2;
+            const cy = size / 2;
+            const outerRadius = size / 2 - 4;
+            const wheelRadius = outerRadius - 10;
+            const numSegments = SEGMENTS.length;
+            const arc = (2 * Math.PI) / numSegments;
+
+            wheelCtx.clearRect(0, 0, size, size);
+
+            // 1. Bordure extérieure dorée
+            const rimGrad = wheelCtx.createLinearGradient(0, 0, size, size);
+            rimGrad.addColorStop(0, '#fef08a');
+            rimGrad.addColorStop(0.5, '#d97706');
+            rimGrad.addColorStop(1, '#fef08a');
+
+            wheelCtx.beginPath();
+            wheelCtx.arc(cx, cy, outerRadius, 0, 2 * Math.PI);
+            wheelCtx.fillStyle = rimGrad;
+            wheelCtx.fill();
+
+            // 2. Segments colorés
+            for (let i = 0; i < numSegments; i++) {
+                const startAngle = angle + i * arc;
+                const endAngle = startAngle + arc;
+                const seg = SEGMENTS[i];
+
+                wheelCtx.beginPath();
+                wheelCtx.moveTo(cx, cy);
+                wheelCtx.arc(cx, cy, wheelRadius, startAngle, endAngle);
+                wheelCtx.closePath();
+
+                wheelCtx.fillStyle = seg.color;
+                wheelCtx.fill();
+
+                // Séparateur doré entre segments
+                wheelCtx.lineWidth = 2;
+                wheelCtx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+                wheelCtx.stroke();
+
+                // Texte + Emoji du segment
+                wheelCtx.save();
+                wheelCtx.translate(cx, cy);
+                wheelCtx.rotate(startAngle + arc / 2);
+
+                // Emoji près du bord extérieur
+                const emojiRadius = wheelRadius * 0.78;
+                wheelCtx.font = `${Math.round(size * 0.068)}px sans-serif`;
+                wheelCtx.textAlign = 'center';
+                wheelCtx.textBaseline = 'middle';
+                wheelCtx.fillText(seg.emoji, emojiRadius, 0);
+
+                // Libellé lisible sur 1 ou 2 lignes
+                const lines = seg.label.split('\n');
+                const fontSize = Math.max(10, Math.round(size * 0.034));
+                wheelCtx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+                wheelCtx.fillStyle = seg.textColor;
+                wheelCtx.textAlign = 'right';
+                wheelCtx.textBaseline = 'middle';
+
+                const textX = wheelRadius * 0.64;
+                const lineHeight = fontSize * 1.22;
+                const startY = -((lines.length - 1) * lineHeight) / 2;
+
+                lines.forEach((line, idx) => {
+                    wheelCtx.fillText(line, textX, startY + idx * lineHeight);
+                });
+
+                wheelCtx.restore();
+            }
+
+            // 3. Petits clous dorés lumineux sur le pourtour (un à chaque séparation)
+            for (let i = 0; i < numSegments; i++) {
+                const pegAngle = angle + i * arc;
+                const pegX = cx + Math.cos(pegAngle) * (wheelRadius + 5);
+                const pegY = cy + Math.sin(pegAngle) * (wheelRadius + 5);
+
+                wheelCtx.beginPath();
+                wheelCtx.arc(pegX, pegY, 3.6, 0, 2 * Math.PI);
+                wheelCtx.fillStyle = '#fffbeb';
+                wheelCtx.fill();
+                wheelCtx.lineWidth = 1.2;
+                wheelCtx.strokeStyle = '#92400e';
+                wheelCtx.stroke();
+            }
+
+            // 4. Moyeu central festif
+            const hubRadius = size * 0.105;
+            const hubGrad = wheelCtx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, hubRadius);
+            hubGrad.addColorStop(0, '#fef08a');
+            hubGrad.addColorStop(0.6, '#f59e0b');
+            hubGrad.addColorStop(1, '#92400e');
+
+            wheelCtx.beginPath();
+            wheelCtx.arc(cx, cy, hubRadius, 0, 2 * Math.PI);
+            wheelCtx.fillStyle = hubGrad;
+            wheelCtx.fill();
+            wheelCtx.lineWidth = 3;
+            wheelCtx.strokeStyle = '#fffbeb';
+            wheelCtx.stroke();
+
+            // Étoile centrale
+            wheelCtx.font = `${Math.round(size * 0.055)}px sans-serif`;
+            wheelCtx.textAlign = 'center';
+            wheelCtx.textBaseline = 'middle';
+            wheelCtx.fillText('🎄', cx, cy + 1);
+        }
+
+        /**
+         * =====================================================================
+         * LOGIQUE DE ROTATION (1ER LANCER TRUQUÉ + SUIVANTS ALÉATOIRES)
+         * =====================================================================
+         */
+        function getSegmentIndexAtPointer(angle) {
+            const numSegments = SEGMENTS.length;
+            const arc = (2 * Math.PI) / numSegments;
+            const pointerAngle = 1.5 * Math.PI; // Haut du cercle (12h)
+            const rel = ((pointerAngle - angle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+            return Math.floor(rel / arc) % numSegments;
+        }
+
+        function triggerPointerTick() {
+            pointerEl.classList.add('pointer-tick');
+            setTimeout(() => pointerEl.classList.remove('pointer-tick'), 65);
+        }
+
+        function spinWheel() {
+            if (state.isSpinning) return;
+
+            // Active le contexte audio dès l'interaction utilisateur
+            ensureAudioContext();
+
+            state.isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtnText.textContent = "La roue tourne...";
+
+            const numSegments = SEGMENTS.length;
+            const arc = (2 * Math.PI) / numSegments;
+            const pointerAngle = 1.5 * Math.PI;
+
+            // Détermination du segment cible :
+            // - 1er lancer (spinCount === 0) : OBLIGATOIREMENT state.riggedIndex
+            // - Lancers suivants : totalement aléatoire
+            const isFirstSpin = state.spinCount === 0;
+            const targetIndex = isFirstSpin
+                ? state.riggedIndex
+                : Math.floor(Math.random() * numSegments);
+
+            // Léger décalage aléatoire à l'intérieur du segment (entre 20% et 80%)
+            // pour un arrêt 100% naturel et indiscernable
+            const randomOffsetInsideSegment = 0.2 + Math.random() * 0.6;
+            const desiredRel = (targetIndex + randomOffsetInsideSegment) * arc;
+
+            // Angle cible modulo 2*PI
+            const targetAngleMod = ((pointerAngle - desiredRel) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+            const currentMod = ((state.currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+
+            let deltaAngle = targetAngleMod - currentMod;
+            if (deltaAngle <= 0) deltaAngle += 2 * Math.PI;
+
+            // Entre 6 et 8 tours complets pour le suspense
+            const extraSpins = 6 + Math.floor(Math.random() * 3);
+            const totalRotation = extraSpins * 2 * Math.PI + deltaAngle;
+
+            const startAngle = state.currentAngle;
+            const finalAngle = startAngle + totalRotation;
+            const duration = 5000; // ~5 secondes
+            const startTime = performance.now();
+
+            state.lastPegIndex = getSegmentIndexAtPointer(startAngle);
+
+            // Fonction d'easing réaliste (décélération douce quintic ease-out)
+            function easeOutQuint(t) {
+                return 1 - Math.pow(1 - t, 5);
+            }
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = easeOutQuint(progress);
+
+                state.currentAngle = startAngle + totalRotation * eased;
+                drawWheel(state.currentAngle);
+
+                // Détection du passage d'un segment pour le clic + vibration du pointeur
+                const currentSeg = getSegmentIndexAtPointer(state.currentAngle);
+                if (currentSeg !== state.lastPegIndex) {
+                    state.lastPegIndex = currentSeg;
+                    playTickSound();
+                    triggerPointerTick();
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    // Fin de la rotation
+                    state.currentAngle = finalAngle % (2 * Math.PI);
+                    drawWheel(state.currentAngle);
+                    state.isSpinning = false;
+                    state.spinCount += 1;
+                    saveState();
+                    updateHintUI();
+
+                    spinBtn.disabled = false;
+                    spinBtnText.textContent = "Tourner la roue !";
+
+                    onSpinComplete(targetIndex, isFirstSpin);
+                }
+            }
+
+            requestAnimationFrame(animateSpin);
+        }
+
+        function onSpinComplete(wonIndex, wasFirstSpin) {
+            const won = SEGMENTS[wonIndex];
+            playWinFanfare();
+            launchConfetti();
+
+            resultEmoji.textContent = won.emoji;
+            resultTitle.textContent = won.fullTitle;
+            resultSubtext.textContent = wasFirstSpin
+                ? "J'espère que cette surprise te fait plaisir ! Tu peux relancer la roue pour découvrir les autres idées."
+                : "Une autre super idée ! Tu peux relancer la roue autant de fois que tu veux.";
+
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+        }
+
+        function closeResultModal() {
+            resultModal.classList.add('hidden');
+            resultModal.classList.remove('flex');
+        }
+
+        /**
+         * =====================================================================
+         * MODE ORGANISATEUR SECRET & GÉNÉRATEUR DE QR CODE
+         * =====================================================================
+         */
+        function populateAdminSelect() {
+            riggedSelect.innerHTML = '';
+            SEGMENTS.forEach((seg, index) => {
+                const opt = document.createElement('option');
+                opt.value = index;
+                opt.textContent = `${seg.emoji} ${seg.fullTitle}`;
+                riggedSelect.appendChild(opt);
+            });
+            riggedSelect.value = state.riggedIndex;
+        }
+
+        function updateAdminStatus() {
+            adminSpinStatus.textContent = state.spinCount === 0
+                ? "Prêt pour le 1er lancer (truqué actif)"
+                : `${state.spinCount} lancer(s) déjà effectué(s) (mode aléatoire)`;
+        }
+
+        function getDefaultShareUrl() {
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('premier', String(state.riggedIndex));
+                return url.toString();
+            } catch {
+                return window.location.href || "https://mon-jeu-noel.fr/?premier=" + state.riggedIndex;
+            }
+        }
+
+        function renderQRCode(urlText) {
+            const cleanUrl = (urlText || '').trim();
+            if (!cleanUrl) return;
+
+            qrContainer.innerHTML = '';
+            qrUrlPreview.textContent = cleanUrl;
+
+            try {
+                new QRCode(qrContainer, {
+                    text: cleanUrl,
+                    width: 180,
+                    height: 180,
+                    colorDark: "#0a1428",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch (e) {
+                qrContainer.innerHTML = '<p class="text-xs text-red-500">Erreur de génération du QR Code.</p>';
+            }
+        }
+
+        function showAdminToast(msg) {
+            adminToast.textContent = msg;
+            setTimeout(() => {
+                if (adminToast.textContent === msg) adminToast.textContent = '';
+            }, 2500);
+        }
+
+        function openAdminModal() {
+            populateAdminSelect();
+            updateAdminStatus();
+            const defaultUrl = getDefaultShareUrl();
+            qrUrlInput.value = defaultUrl;
+            renderQRCode(defaultUrl);
+
+            adminModal.classList.remove('hidden');
+            adminModal.classList.add('flex');
+        }
+
+        function closeAdminModal() {
+            adminModal.classList.add('hidden');
+            adminModal.classList.remove('flex');
+        }
+
+        /**
+         * =====================================================================
+         * ANIMATION DE NEIGE EN ARRIÈRE-PLAN
+         * =====================================================================
+         */
+        const snowCanvas = document.getElementById('snow-canvas');
+        const snowCtx = snowCanvas.getContext('2d');
+        let snowflakes = [];
+
+        function initSnow() {
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+            const count = Math.min(55, Math.floor(window.innerWidth / 9));
+            snowflakes = Array.from({ length: count }, () => ({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * snowCanvas.height,
+                r: 1 + Math.random() * 2.5,
+                speedY: 0.4 + Math.random() * 0.9,
+                drift: (Math.random() - 0.5) * 0.5,
+                opacity: 0.25 + Math.random() * 0.55
+            }));
+        }
+
+        function animateSnow() {
+            snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            for (const f of snowflakes) {
+                f.y += f.speedY;
+                f.x += f.drift + Math.sin(f.y * 0.015) * 0.3;
+
+                if (f.y > snowCanvas.height) {
+                    f.y = -5;
+                    f.x = Math.random() * snowCanvas.width;
+                }
+                if (f.x > snowCanvas.width) f.x = 0;
+                if (f.x < 0) f.x = snowCanvas.width;
+
+                snowCtx.beginPath();
+                snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+                snowCtx.fill();
+            }
+            requestAnimationFrame(animateSnow);
+        }
+
+        /**
+         * =====================================================================
+         * PLUIE DE CONFETTIS DORÉS & ROUGES
+         * =====================================================================
+         */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettiPieces = [];
+        let confettiAnimId = null;
+
+        function launchConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+
+            const colors = ['#f5c542', '#fef08a', '#dc2626', '#ef4444', '#ffffff', '#10b981'];
+            confettiPieces = Array.from({ length: 95 }, () => ({
+                x: Math.random() * confettiCanvas.width,
+                y: -20 - Math.random() * 140,
+                w: 6 + Math.random() * 6,
+                h: 4 + Math.random() * 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vy: 2.5 + Math.random() * 3.5,
+                vx: (Math.random() - 0.5) * 2.4,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.18
+            }));
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let active = false;
+
+            for (const p of confettiPieces) {
+                p.y += p.vy;
+                p.x += p.vx;
+                p.rot += p.vRot;
+
+                if (p.y < confettiCanvas.height + 20) {
+                    active = true;
+                    confettiCtx.save();
+                    confettiCtx.translate(p.x, p.y);
+                    confettiCtx.rotate(p.rot);
+                    confettiCtx.fillStyle = p.color;
+                    confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    confettiCtx.restore();
+                }
+            }
+
+            if (active) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                confettiAnimId = null;
+            }
+        }
+
+        /**
+         * =====================================================================
+         * ÉCOUTEURS D'ÉVÉNEMENTS
+         * =====================================================================
+         */
+        spinBtn.addEventListener('click', spinWheel);
+
+        soundToggle.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            saveState();
+            updateSoundUI();
+            if (state.soundEnabled) playTickSound();
+        });
+
+        replayBtn.addEventListener('click', () => {
+            closeResultModal();
+            setTimeout(spinWheel, 200);
+        });
+
+        closeResultBtn.addEventListener('click', closeResultModal);
+
+        // Organisateur
+        openAdminBtn.addEventListener('click', openAdminModal);
+        closeAdminBtn.addEventListener('click', closeAdminModal);
+
+        riggedSelect.addEventListener('change', (e) => {
+            state.riggedIndex = parseInt(e.target.value, 10);
+            saveState();
+            const updatedUrl = getDefaultShareUrl();
+            qrUrlInput.value = updatedUrl;
+            renderQRCode(updatedUrl);
+            showAdminToast("✅ 1er lancer mis à jour !");
+        });
+
+        resetGameBtn.addEventListener('click', () => {
+            state.spinCount = 0;
+            saveState();
+            updateAdminStatus();
+            updateHintUI();
+            showAdminToast("🔄 Compteur remis à 0 !");
+        });
+
+        generateQrBtn.addEventListener('click', () => {
+            renderQRCode(qrUrlInput.value);
+            showAdminToast("📱 QR Code généré !");
+        });
+
+        downloadQrBtn.addEventListener('click', () => {
+            const qrCanvas = qrContainer.querySelector('canvas');
+            const qrImg = qrContainer.querySelector('img');
+            let dataUrl = '';
+
+            if (qrCanvas) {
+                dataUrl = qrCanvas.toDataURL('image/png');
+            } else if (qrImg && qrImg.src) {
+                dataUrl = qrImg.src;
+            }
+
+            if (!dataUrl) {
+                showAdminToast("Génère d'abord le QR Code.");
+                return;
+            }
+
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = 'qr-code-roue-noel.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showAdminToast("⬇️ Image téléchargée !");
+        });
+
+        // Redimensionnement réactif
+        window.addEventListener('resize', () => {
+            resizeWheelCanvas();
+            initSnow();
+        });
+
+        // Démarrage au chargement complet
+        window.onload = function () {
+            loadState();
+            resizeWheelCanvas();
+            initSnow();
+            animateSnow();
+        };
+    </script>
+</body>
+</html>
